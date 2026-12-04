@@ -8,7 +8,7 @@
 <p><input id="g" size="50" value="What is 12*(3+4)?"> <button id="go">Run</button></p><div id="out"></div>
 <script type="module">
 import {run} from './agent.js';
-const API='https://agent-runner-REPLACE.onrender.com',$=id=>document.getElementById(id);
+const API='https://agent-runner-k8yp.onrender.com',$=id=>document.getElementById(id);
 async function go(){const goal=$('g').value;let r;if($('mode').value==='live'){$('st').textContent='working...';try{r=await(await fetch(API+'/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({goal})})).json();$('st').textContent=''}catch(e){$('st').textContent='API unreachable (server may be waking up, retry)';return}}else r=await run(goal);
 const out=$('out');out.replaceChildren();const add=(cls,txt)=>{const d=document.createElement('div');d.className='s '+cls;d.textContent=txt;out.append(d)};
 if(r.error)return add('bad',r.error);

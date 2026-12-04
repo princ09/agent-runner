@@ -3,7 +3,7 @@
 An agent loop with guardrails and a visible trace. Node backend plus a static trace viewer.
 
 - **Live demo:** https://princ09.github.io/agent-runner/ (pick "Live API" to use the Render backend)
-- **API:** https://agent-runner-REPLACE.onrender.com/health
+- **API:** https://agent-runner-k8yp.onrender.com/health
 
 ## What it does
 - Loop: plan, call a tool, observe, repeat until a final answer.

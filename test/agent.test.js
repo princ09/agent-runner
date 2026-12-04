@@ -1,0 +1,12 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http';
+import { run } from '../docs/agent.js'; import { handler } from '../server.js';
+test('arithmetic goal uses calculator', async () => { const r = await run('What is 12*(3+4)?'); assert.equal(r.status, 'done'); assert.equal(r.answer, '84'); assert.equal(r.trace[0].tool, 'calculator'); });
+test('search goal returns a document', async () => { const r = await run('How long does Render free take to wake up?'); assert.match(r.answer, /50 seconds/); });
+test('retries transient failures', async () => { const r = await run('retry the flaky tool'); assert.equal(r.status, 'done'); assert.equal(r.trace[0].attempts, 3); assert.match(r.answer, /ok after 3/); });
+test('unknown tool is blocked by allowlist', async () => { const r = await run('please run a shell command'); assert.ok(r.trace.some(t => t.type === 'guard' && /allowlist/.test(t.reason))); assert.equal(r.status, 'done'); assert.match(r.answer, /not allowed/); });
+test('invalid args blocked', async () => { const r = await run('x', { planner: (g, h) => h.length ? { final: h[0].error } : { tool: 'calculator', args: { expr: 'process.exit()' } } }); assert.equal(r.trace[0].reason, 'invalid arguments'); });
+test('loop detection stops repeated calls', async () => { const r = await run('x', { planner: () => ({ tool: 'wordcount', args: { text: 'a b' } }) }); assert.equal(r.status, 'stopped'); assert.equal(r.reason, 'loop detected'); });
+test('step budget', async () => { let i = 0; const r = await run('x', { maxSteps: 3, planner: () => ({ tool: 'wordcount', args: { text: 'w' + i++ } }) }); assert.equal(r.reason, 'step budget exhausted'); assert.equal(r.trace.length, 3); });
+test('no match reports failure honestly', async () => { const r = await run('zzzz qqqq'); assert.match(r.answer, /could not complete/); });
+const call = (srv, m, p, b) => new Promise(r => { const q = http.request({ port: srv.address().port, method: m, path: p, headers: { 'content-type': 'application/json' } }, res => { let d = ''; res.on('data', c => d += c); res.on('end', () => r({ code: res.statusCode, json: JSON.parse(d || '{}') })); }); q.end(b && JSON.stringify(b)); });
+test('HTTP', async () => { const s = http.createServer(handler).listen(0); assert.equal((await call(s, 'POST', '/run', { goal: '' })).code, 400); const r = await call(s, 'POST', '/run', { goal: 'compute 2+2' }); assert.equal(r.json.answer, '4'); assert.equal((await call(s, 'GET', '/tools')).json.length, 4); s.close(); });

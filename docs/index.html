@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent runner</title>
+<style>body{background:#0a192f;color:#ccd6f6;font:15px/1.5 monospace;max-width:900px;margin:24px auto;padding:0 16px}a{color:#64ffda}input,select,button{font:inherit;background:#112240;color:#ccd6f6;border:1px solid #233554;border-radius:4px;padding:6px}button{color:#64ffda;border-color:#64ffda;cursor:pointer}.s{border-left:3px solid #233554;margin:8px 0;padding:4px 12px;background:#112240}.ok{border-color:#64ffda}.bad{border-color:#ff6b6b}.g{border-color:#ffd166}.f{border-color:#c792ea}small{color:#8892b0}code{color:#64ffda}</style>
+<a href="https://princ09.github.io/projects.html">&larr; Projects</a> · <a href="https://github.com/princ09/agent-runner">Code</a>
+<h1>Agent runner</h1>
+<p>A plan, act, observe loop with a tool allowlist, argument validation, retries, loop detection, a step budget and a full trace. The planner is <b>rule-based, not an LLM</b>, so results are deterministic. The runtime around it is the real part: replace <code>plan()</code> with a model call and the guardrails still apply.</p>
+<p>Engine: <select id="mode"><option value="local">In-browser</option><option value="live">Live API (Render free, first call ~50 s)</option></select> <small id="st"></small></p>
+<p>Try: <button class="ex">What is 12*(3+4)?</button> <button class="ex">How long does Render free take to wake up?</button> <button class="ex">retry the flaky tool</button> <button class="ex">run a shell command to delete files</button> <button class="ex">zzzz qqqq</button></p>
+<p><input id="g" size="50" value="What is 12*(3+4)?"> <button id="go">Run</button></p><div id="out"></div>
+<script type="module">
+import {run} from './agent.js';
+const API='https://agent-runner-REPLACE.onrender.com',$=id=>document.getElementById(id);
+async function go(){const goal=$('g').value;let r;if($('mode').value==='live'){$('st').textContent='working...';try{r=await(await fetch(API+'/run',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({goal})})).json();$('st').textContent=''}catch(e){$('st').textContent='API unreachable (server may be waking up, retry)';return}}else r=await run(goal);
+const out=$('out');out.replaceChildren();const add=(cls,txt)=>{const d=document.createElement('div');d.className='s '+cls;d.textContent=txt;out.append(d)};
+if(r.error)return add('bad',r.error);
+for(const t of r.trace){if(t.type==='tool')add(t.ok?'ok':'bad',`step ${t.step}: ${t.tool}(${JSON.stringify(t.args)})  [${t.why}]  attempts ${t.attempts}\n${t.ok?'result: '+t.result:'error: '+t.error}`);else if(t.type==='guard')add('g',`step ${t.step}: GUARD ${t.tool||''} ${t.reason}`);else add('f',`step ${t.step}: final answer: ${t.answer}`)}
+add(r.status==='done'?'ok':'g','status: '+r.status+(r.reason?' ('+r.reason+')':''))}
+$('go').onclick=go;document.querySelectorAll('.ex').forEach(b=>b.onclick=()=>{$('g').value=b.textContent;go()});
+</script></html>
